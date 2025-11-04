@@ -1,53 +1,56 @@
 pipeline {
-  agent any
+    agent any
 
-  environment {
-    DOCKERHUB_USER = 'your_dockerhub_username'
-    IMAGE_NAME = 'motiv8'
-  }
-
-  stages {
-    stage('Checkout') {
-      steps {
-        checkout scm
-      }
+    environment {
+        IMAGE_NAME = "dhruvrp/motiv8"
+        K8S_DIR = "k8s"
     }
 
-    stage('Build Docker Image') {
-      steps {
-        sh 'docker build -t $DOCKERHUB_USER/$IMAGE_NAME:latest .'
-      }
-    }
-
-    stage('Push to Docker Hub') {
-      steps {
-        withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
-                                          usernameVariable: 'USER',
-                                          passwordVariable: 'PASS')]) {
-          sh '''
-            echo "$PASS" | docker login -u "$USER" --password-stdin
-            docker push $DOCKERHUB_USER/$IMAGE_NAME:latest
-          '''
+    stages {
+        stage('Checkout Code') {
+            steps {
+                git branch: 'main',
+                    credentialsId: 'github-token',
+                    url: 'https://github.com/pateldhruv99/motiv8.git'
+            }
         }
-      }
+
+        stage('Build Docker Image') {
+            steps {
+                echo "Building Docker image..."
+                sh "docker build -t ${IMAGE_NAME}:latest ."
+            }
+        }
+
+        stage('Push Docker Image') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-login', usernameVariable: 'USER', passwordVariable: 'PASS')]) {
+                    sh '''
+                    echo "$PASS" | docker login -u "$USER" --password-stdin
+                    docker push $IMAGE_NAME:latest
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                echo "Deploying to Kubernetes..."
+                sh """
+                kubectl apply -f ${K8S_DIR}/motiv8-deployment.yaml
+                kubectl apply -f ${K8S_DIR}/motiv8-service.yaml
+                kubectl rollout status deployment/motiv8-deployment
+                """
+            }
+        }
     }
 
-    stage('Deploy to Kubernetes') {
-      steps {
-        sh '''
-          kubectl apply -f k8s/deployment.yaml
-          kubectl apply -f k8s/service.yaml
-        '''
-      }
+    post {
+        success {
+            echo '✅ Deployment successful! App live on NodePort 30008.'
+        }
+        failure {
+            echo '❌ Build failed! Check Jenkins logs.'
+        }
     }
-  }
-
-  post {
-    success {
-      echo "Motiv8 successfully built, pushed, and deployed! 🚀"
-    }
-    failure {
-      echo "Pipeline failed ❌"
-    }
-  }
 }
