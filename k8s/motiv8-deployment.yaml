@@ -1,0 +1,19 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: motiv8-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: motiv8
+  template:
+    metadata:
+      labels:
+        app: motiv8
+    spec:
+      containers:
+        - name: motiv8-container
+          image: dhruvrp/motiv8:latest   # ✅ your Docker Hub image
+          ports:
+            - containerPort: 5000
