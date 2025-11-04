@@ -18,17 +18,17 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 echo "Building Docker image..."
-                sh "docker build -t ${IMAGE_NAME}:latest ."
+                bat "docker build -t ${IMAGE_NAME}:latest ."
             }
         }
 
         stage('Push Docker Image') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-login', usernameVariable: 'USER', passwordVariable: 'PASS')]) {
-                    sh '''
-                    echo "$PASS" | docker login -u "$USER" --password-stdin
-                    docker push $IMAGE_NAME:latest
-                    '''
+                    bat """
+                    echo %PASS% | docker login -u %USER% --password-stdin
+                    docker push ${IMAGE_NAME}:latest
+                    """
                 }
             }
         }
@@ -36,9 +36,9 @@ pipeline {
         stage('Deploy to Kubernetes') {
             steps {
                 echo "Deploying to Kubernetes..."
-                sh """
-                kubectl apply -f ${K8S_DIR}/motiv8-deployment.yaml
-                kubectl apply -f ${K8S_DIR}/motiv8-service.yaml
+                bat """
+                kubectl apply -f ${K8S_DIR}\\motiv8-deployment.yaml
+                kubectl apply -f ${K8S_DIR}\\motiv8-service.yaml
                 kubectl rollout status deployment/motiv8-deployment
                 """
             }
